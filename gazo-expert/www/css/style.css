@@ -155,3 +155,17 @@ table.stepgrid td{width:24px;height:24px}
 .toast{max-width:92vw;width:max-content;border-radius:12px;text-align:center;line-height:1.5;padding:8px 14px}
 
 .exdecl{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:10px}.exdecl .chip{margin:0}.chip.on{background:var(--acc);color:#fff}
+
+/* ---- 計算ドリル ---- */
+.ftabs{display:flex;gap:6px;margin-bottom:12px}.ftabs button{flex:1;padding:10px 4px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);font-size:14px;cursor:pointer}.ftabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.formula-mini{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.plain p{margin:0 0 10px;line-height:1.75}
+.calc-top{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:8px}.calc-top .streak{margin-left:auto;font-weight:700}
+.calc-q{font-size:18px;line-height:1.6;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px;min-height:70px}
+.calc-in{font-size:30px;font-weight:700;text-align:center;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--card);min-height:58px;font-variant-numeric:tabular-nums}
+.calc-in.ok{border-color:var(--ok);background:var(--okbg)}.calc-in.ng{border-color:var(--ng);background:var(--ngbg)}
+.calc-fb{margin:8px 0}.calc-fb .verdict{margin:6px 0}
+.keypad{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px}
+.key{font-size:24px;padding:14px 0;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer;touch-action:manipulation}
+.key:active{transform:scale(.96);background:var(--acc2)}.key.ok{background:var(--acc);color:#fff;border-color:var(--acc)}
+.calc-miss{border-bottom:1px solid var(--line);padding:8px 0}

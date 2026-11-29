@@ -56,7 +56,7 @@
   // ================= 永続化（NF-2：学習記録の引き継ぎ） =================
   const KEY = PACKID === 'cgarts-ip-expert' ? 'gx-expert-v1' : 'gx-' + PACKID; // 旧版の記録はそのまま使う
   const PASTKEY = 'gx-past-' + PACKID; // 過去問の本文（端末内のみ・リポジトリに入らない）
-  const blank = () => ({ v: 2, q: {}, t: {}, g: {}, log: {}, bm: {}, set: { size: 10, examDate: EXAM.examDate || '', layer: 'auto' }, hist: [], ans: [], trap: {}, learn: {}, step: {}, stepRuns: {}, pat: {}, qv: {}, skip: {}, exams: [] });
+  const blank = () => ({ v: 2, q: {}, t: {}, g: {}, log: {}, bm: {}, set: { size: 10, examDate: EXAM.examDate || '', layer: 'auto' }, hist: [], ans: [], trap: {}, learn: {}, step: {}, stepRuns: {}, pat: {}, qv: {}, skip: {}, exams: [], calc: {} });
   function migrate(s) {
     if (s.v === 1) { try { localStorage.setItem(KEY + '-backup-v1', JSON.stringify(s)); } catch (e) {} s.v = 2; }
     const b = blank(); for (const k of Object.keys(b)) if (s[k] === undefined) s[k] = b[k];
@@ -267,7 +267,7 @@
   }
   function viewHome() {
     if (!QS.length && !TERMS.length) {
-      return shell(esc(EXAM.short || EXAM.name || '試験パック'), `<div class="card"><b>${esc(EXAM.name || PACKID)}</b><p class="sub">この試験パックにはまだ教材がありません（content/${esc(PACKID)}/ に追加すると使えるようになります）。</p><button class="btn" data-href="#/settings">試験パックを切り替える</button></div>`, { tab: 'home' });
+      return shell(esc(EXAM.short || EXAM.name || '試験パック'), `<div class="card"><b>${esc(EXAM.name || PACKID)}</b><p class="sub">この試験パックにはまだ教材がありません（content/${esc(PACKID)}/ に追加すると使えるようになります）。</p><button class="btn" data-href="#/calc" style="margin-bottom:8px">計算ドリル（式ラボ）：統計の式もここで練習できます</button><button class="btn ghost" data-href="#/settings">試験パックを切り替える</button></div>`, { tab: 'home' });
     }
     const { c, qc } = counts(); const due = dueCount(); const es = estScore(); const L = S.log[today()] || { n: 0, ok: 0 }; const dl = daysLeft();
     const weakN = c.weak + c.forgot + qc.weak + qc.forgot; const target = EXAM.targetScore || 80; const pass = EXAM.passScore;
@@ -280,6 +280,7 @@
       <div class="sub" style="margin-top:4px">目標 ${target}${pass ? `／合格基準 ${pass}` : '／合格基準：公式要項で未確認'}</div></div>
       ${alerts.map(([k, v]) => `<div class="card alert"><b>⚠ 罠「${esc(TRAP[k].label)}」で ${v.since} 回ミス</b><div class="sub">対応する手順ドリルを優先して出します。</div><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${TRAP[k].steppers.filter((s) => STEPS.some((x) => x.id === s)).map((s) => `<button class="btn sm" data-href="#/step/${s}">${esc(STEPPER.P[s].title)}</button>`).join('')}${TRAP[k].gens.length ? `<button class="btn sm ghost" data-go="trap:${k}">罠ドリル</button>` : ''}</div></div>`).join('')}
       <button class="mode hl" data-go="quick"><span class="ic">⏲️</span><span><div class="t">今日の1パターン（3分）</div><div class="d">いまの層：${esc(LAYER[currentLayer()])}</div></span></button>
+      <button class="mode" data-href="#/calc"><span class="ic">🧮</span><span><div class="t">計算ドリル（式ラボ）</div><div class="d">暗算でどんどん回す／式の意味／動く図解。統計の式も</div></span></button>
       <button class="mode" data-go="smart"><span class="ic">⚡</span><span><div class="t">おまかせ ${S.set.size}問</div><div class="d">期限・罠・変化問題・初見・未習を、配点×出題頻度×弱さで配合</div></span><span class="n">${due ? due + '件期限' : ''}</span></button>
       <button class="mode" data-go="exam"><span class="ic">⏱️</span><span><div class="t">模擬試験（本番戦略つき・${EXAM.durationMin || 80}分）</div><div class="d">冊子ナビ→第1問5分→1周目45分→2周目20分→見直し10分</div></span></button>
       <div class="grid2">
@@ -574,6 +575,86 @@
     shell('分野スキップ判定', `<p class="sub">分野ごとの確認テスト10問（変化問題が中心）。<b>8割以上取れた分野は出題の重みを下げ</b>、初見の論点に時間を回します。</p>${rows}`, { back: true });
   }
 
+  // ================= 式ラボ：計算ドリル・原理・図解 =================
+  const FL = typeof FORMULAS !== 'undefined' ? FORMULAS.list : [];
+  const fStat = (fid, di) => { const ks = Object.entries(S.calc).filter(([k]) => k.startsWith(fid + '#') && (di === undefined || k === fid + '#' + di)); const n = ks.reduce((a, [, v]) => a + v.n, 0), ok = ks.reduce((a, [, v]) => a + v.ok, 0), ms = ks.reduce((a, [, v]) => a + v.ms, 0); return { n, ok, avg: n ? ms / n / 1000 : null }; };
+  function viewCalc() {
+    const order = ['common', PACKID, ...Object.keys(FORMULAS.SECT).filter((k) => k !== 'common' && k !== PACKID)];
+    const sec = (k) => { const fs = FL.filter((f) => f.pack === k); if (!fs.length) return ''; return `<div class="sec"><h3>${esc(FORMULAS.SECT[k] || k)}</h3>${fs.map((f) => { const st = fStat(f.id); return `<button class="mode" data-href="#/formula/${f.id}"><span class="ic">∑</span><span style="flex:1;min-width:0"><div class="t">${esc(f.name)}</div><div class="d formula-mini">${esc(f.expr)}</div></span><span class="n">${st.n ? Math.round((st.ok / st.n) * 100) + '%' : ''}</span></button>`; }).join('')}</div>`; };
+    shell('計算ドリル（式ラボ）', `<p class="sub">式ごとに「計算ドリル（暗算でどんどん）」「原理（式の意味）」「図解（動かすと見た目が変わる）」の3つ。</p>
+      <div class="grid2"><button class="btn" data-calc="all" data-cmode="time">全部ミックス 60秒</button><button class="btn ghost" data-calc="weak" data-cmode="count">苦手な型から 20問</button></div>
+      ${order.map(sec).join('')}`, { back: true });
+  }
+  let ftab = 'drill';
+  function viewFormula(id, tab) {
+    const f = FORMULAS.map[id]; if (!f) return (location.hash = '#/calc'); if (tab) ftab = tab;
+    const tabs = `<div class="ftabs">${[['drill', '🧮 計算ドリル'], ['plain', '📖 原理'], ['viz', '📈 図解']].map(([k, v]) => `<button class="${ftab === k ? 'on' : ''}" data-ftab="${k}">${v}</button>`).join('')}</div>`;
+    let body = '';
+    if (ftab === 'drill') body = `<button class="btn" data-calc="${f.id}" data-cmode="count" style="margin-bottom:8px">この式を全部の型で 20問</button><button class="btn ghost" data-calc="${f.id}" data-cmode="time" style="margin-bottom:12px">60秒タイムアタック</button>` + f.drills.map((d, i) => { const st = fStat(f.id, i); return `<button class="mode" data-calc="${f.id}" data-cdi="${i}" data-cmode="count"><span class="ic">${i + 1}</span><span style="flex:1"><div class="t">${esc(d.name)}</div><div class="d">${st.n ? `正答 ${st.ok}/${st.n}・平均 ${st.avg.toFixed(1)}秒` : '未挑戦'}</div></span></button>`; }).join('');
+    else if (ftab === 'plain') body = `<div class="card"><div class="formula">${esc(f.expr)}</div><table class="tb" style="width:100%;margin-top:10px"><tr><th>記号</th><th>意味</th><th>とりうる値</th></tr>${f.parts.map(([a, b, c]) => `<tr><td><b>${esc(a)}</b></td><td style="text-align:left">${esc(b)}</td><td style="text-align:left">${esc(c)}</td></tr>`).join('')}</table></div><div class="card plain">${f.plain.map((x) => `<p>${x}</p>`).join('')}</div>${f.pattern && PAT[f.pattern] ? `<button class="btn ghost" data-href="#/pattern/${f.pattern}">関連する出題パターン：${esc(PAT[f.pattern].name)}</button>` : ''}`;
+    else body = `<div class="card"><div class="formula">${esc(f.expr)}</div><div id="fparams"></div><div id="fviz"></div></div>`;
+    shell(esc(f.name), tabs + body, { back: true });
+    if (ftab === 'viz') {
+      const pr = Object.fromEntries(f.params.map((x) => [x.k, x.v])); const box = $('#fparams'), out = $('#fviz');
+      const redraw = () => { out.innerHTML = ''; try { f.draw(out, pr); } catch (e) { out.textContent = '図の描画に失敗しました'; console.error(e); } };
+      f.params.forEach((x) => box.appendChild(VIZ.H.control(x.label, x.min, x.max, x.step, x.v, (v) => (Number.isInteger(x.step) ? v : (+v).toFixed(2)), (v) => { pr[x.k] = +v; redraw(); })));
+      redraw();
+    }
+  }
+  // ---- 暗算ドリルの実行 ----
+  let CALC = null;
+  function startCalc(target, mode, di) {
+    let pool = [];
+    if (target === 'all') pool = FL.filter((f) => f.pack === 'common' || f.pack === PACKID).flatMap((f) => f.drills.map((_, i) => [f.id, i]));
+    else if (target === 'weak') { const all = FL.flatMap((f) => f.drills.map((_, i) => [f.id, i])); pool = all.map((x) => { const st = fStat(x[0], x[1]); return [x, st.n ? st.ok / st.n - 0.05 * Math.min(st.n, 5) / 5 : 0.4]; }).sort((a, b) => a[1] - b[1]).slice(0, 8).map((x) => x[0]); }
+    else pool = di !== undefined ? [[target, +di]] : FORMULAS.map[target].drills.map((_, i) => [target, i]);
+    if (!pool.length) return toast('出題できるドリルがありません');
+    CALC = { target, mode, pool, n: mode === 'time' ? 9999 : 20, i: 0, ok: 0, streak: 0, best: 0, log: [], input: '', state: 'ask', deadline: mode === 'time' ? now() + 60e3 : 0, back: location.hash };
+    nextCalc(); location.hash = '#/calcrun'; if (location.hash === '#/calcrun') route();
+  }
+  function nextCalc() { const [fid, di] = CALC.pool[Math.floor(Math.random() * CALC.pool.length)]; const d = FORMULAS.map[fid].drills[di]; CALC.cur = { fid, di, ...d.make(), name: d.name }; CALC.input = ''; CALC.state = 'ask'; CALC.t0 = now(); }
+  function parseNum(s) { s = String(s).trim().replace('−', '-'); if (!s) return NaN; if (s.includes('/')) { const [a, b] = s.split('/'); return parseFloat(a) / parseFloat(b); } return parseFloat(s); }
+  function viewCalcRun() {
+    if (!CALC) return (location.hash = '#/calc');
+    if (CALC.state === 'done') return viewCalcResult();
+    const c = CALC.cur, f = FORMULAS.map[c.fid]; const left = CALC.mode === 'time' ? Math.max(0, Math.ceil((CALC.deadline - now()) / 1000)) : null;
+    const keys = ['7', '8', '9', '⌫', '4', '5', '6', '/', '1', '2', '3', '−', '0', '.', 'C', 'OK'];
+    shell(`計算ドリル <span class="sub">${CALC.mode === 'time' ? `残り <b id="ctime">${left}</b>秒` : `${CALC.i + 1} / ${CALC.n}`}</span>`, `
+      <div class="calc-top"><span class="pill">${esc(f.name)}</span><span class="pill gray">${esc(c.name)}</span><span class="streak">🔥${CALC.streak}</span></div>
+      <div class="calc-q">${md(c.q)}</div>
+      <div class="calc-in ${CALC.state === 'wrong' ? 'ng' : CALC.state === 'right' ? 'ok' : ''}">${esc(CALC.input) || '<span class="sub">答えを入力（分数は 1/4 のように）</span>'}</div>
+      ${CALC.state === 'wrong' ? `<div class="calc-fb"><div class="verdict ng">× 正解は ${fmtNum(c.a)}</div><div class="explain">${md(c.hint)}</div><button class="btn" data-ckey="next">次へ →</button></div>` : ''}
+      <div class="keypad">${keys.map((k) => `<button class="key ${k === 'OK' ? 'ok' : ''}" data-ckey="${k}">${k}</button>`).join('')}</div>
+      <div class="sub" style="text-align:center;margin-top:6px"><a href="#/formula/${c.fid}" data-ftabplain="1">この式の原理を見る</a>　正解 ${CALC.ok}/${CALC.i}</div>`, { back: true, keepScroll: true });
+    if (CALC.mode === 'time') { clearTimeout(timerT); const tick = () => { if (!CALC || CALC.state === 'done' || location.hash !== '#/calcrun') return; const l = Math.max(0, Math.ceil((CALC.deadline - now()) / 1000)); const el = $('#ctime'); if (el) el.textContent = l; if (l <= 0) { CALC.state = 'done'; return viewCalcRun(); } timerT = setTimeout(tick, 250); }; tick(); }
+  }
+  const fmtNum = (v) => (Number.isInteger(v) ? String(v) : String(Math.round(v * 1000) / 1000));
+  function calcKey(k) {
+    if (!CALC || CALC.state === 'done') return;
+    if (CALC.state === 'wrong') { if (k === 'next' || k === 'OK') advanceCalc(); return; }
+    if (k === '⌫') CALC.input = CALC.input.slice(0, -1); else if (k === 'C') CALC.input = ''; else if (k === 'OK') return submitCalc(); else if (k === '−') CALC.input = CALC.input.startsWith('-') ? CALC.input.slice(1) : '-' + CALC.input; else if (CALC.input.length < 12) CALC.input += k;
+    const el = $('.calc-in'); if (el) el.innerHTML = esc(CALC.input) || '<span class="sub">答えを入力（分数は 1/4 のように）</span>';
+  }
+  function submitCalc() {
+    const c = CALC.cur, v = parseNum(CALC.input); if (!isFinite(v)) return toast('数を入力してください');
+    const ok = Math.abs(v - c.a) <= Math.max(c.tol || 0, 1e-6) + 1e-9; const ms = now() - CALC.t0; const f = FORMULAS.map[c.fid];
+    const r = S.calc[c.fid + '#' + c.di] || (S.calc[c.fid + '#' + c.di] = { n: 0, ok: 0, ms: 0 }); r.n++; if (ok) r.ok++; r.ms += ms;
+    S.ans.push({ t: now(), id: 'calc:' + c.fid + '#' + c.di, k: 'c', gen: 'calc:' + c.fid, variant: true, cat: f.cat, cls: 'B', pattern: f.pattern || null, ok, method: ok ? 'infer' : null, cause: null, trap: null, secs: Math.round(ms / 1000), mode: 'calc' });
+    const d = today(); const L = S.log[d] || (S.log[d] = { n: 0, ok: 0 }); L.n++; if (ok) L.ok++; save();
+    CALC.log.push({ ...c, input: CALC.input, ok, ms }); CALC.i++;
+    if (ok) { CALC.ok++; CALC.streak++; CALC.best = Math.max(CALC.best, CALC.streak); CALC.state = 'right'; buzz(15); const el = $('.calc-in'); if (el) el.classList.add('ok'); setTimeout(advanceCalc, 220); }
+    else { CALC.streak = 0; CALC.state = 'wrong'; buzz([60, 40, 60]); viewCalcRun(); }
+  }
+  function advanceCalc() { if (!CALC) return; if (CALC.i >= CALC.n || (CALC.mode === 'time' && now() >= CALC.deadline)) { CALC.state = 'done'; return viewCalcRun(); } nextCalc(); viewCalcRun(); }
+  function viewCalcResult() {
+    clearTimeout(timerT); const L = CALC.log; const avg = L.length ? L.reduce((a, x) => a + x.ms, 0) / L.length / 1000 : 0;
+    const by = {}; L.forEach((x) => { const k = x.fid + '#' + x.di; by[k] = by[k] || { name: FORMULAS.map[x.fid].name + '：' + x.name, n: 0, ok: 0 }; by[k].n++; if (x.ok) by[k].ok++; });
+    shell('計算ドリル 結果', `<div class="card" style="text-align:center"><div class="big" style="font-size:44px">${CALC.ok}<span style="font-size:18px"> / ${L.length}</span></div><div class="sub">平均 ${avg.toFixed(1)}秒/問・最高連続 🔥${CALC.best}</div></div>
+      <div class="card"><b>型ごと</b>${Object.values(by).map((b) => `<div class="catrow"><div class="nm"><span>${esc(b.name)}</span><b>${b.ok}/${b.n}</b></div></div>`).join('')}</div>
+      ${L.filter((x) => !x.ok).length ? `<div class="card"><b>間違えた問題</b>${L.filter((x) => !x.ok).map((x) => `<div class="calc-miss"><div>${md(x.q)}</div><div class="sub">あなた：${esc(x.input)}　正解：<b>${fmtNum(x.a)}</b></div><div class="sub">${md(x.hint)}</div></div>`).join('')}</div>` : ''}
+      <div class="grid2"><button class="btn ghost" data-href="#/calc">一覧へ</button><button class="btn" data-calcagain="1">もう一回</button></div>`, { back: true });
+  }
+
   // ================= 辞書 =================
   let dictState = { q: '', cat: '', st: '' };
   function viewDict(params) {
@@ -697,6 +778,7 @@
       case 'quiz': return viewQuiz(); case 'review': return viewReview(+seg[1]);
       case 'steppers': return viewSteppers(); case 'step': return viewStep(seg[1]);
       case 'past': return viewPast(); case 'pattern': return viewPattern(seg[1]); case 'check': return viewCheck();
+      case 'calc': return viewCalc(); case 'formula': return viewFormula(seg[1], params.tab); case 'calcrun': return viewCalcRun();
       case 'q': return start('one:' + decodeURIComponent(seg[1] || ''));
       default: return viewHome();
     }
@@ -705,10 +787,15 @@
   window.addEventListener('popstate', () => { if ($('.sheet-bg')) { $('.sheet-bg').remove(); sheetStack.length = 0; } });
 
   document.addEventListener('click', (e) => {
-    const el = e.target.closest('[data-ch],[data-act],[data-go],[data-href],[data-term],[data-search],[data-sg],[data-bm],[data-size],[data-review],[data-toc],[data-pack],[data-delpast]');
+    const el = e.target.closest('[data-ch],[data-act],[data-go],[data-href],[data-term],[data-search],[data-sg],[data-bm],[data-size],[data-review],[data-toc],[data-pack],[data-delpast],[data-calc],[data-ckey],[data-ftab],[data-calcagain],[data-ftabplain]');
     if (!el || el.closest('#stepper') && !el.dataset.term) return;
     const inSheet = !!el.closest('.sheet');
     if (el.dataset.ch !== undefined) return choose(+el.dataset.ch);
+    if (el.dataset.calc) return startCalc(el.dataset.calc, el.dataset.cmode || 'count', el.dataset.cdi);
+    if (el.dataset.ckey) return calcKey(el.dataset.ckey);
+    if (el.dataset.ftab) { ftab = el.dataset.ftab; return viewFormula(location.hash.split('/')[2]); }
+    if (el.dataset.ftabplain) { ftab = 'plain'; return; }
+    if (el.dataset.calcagain) return startCalc(CALC.target, CALC.mode, CALC.pool.length === 1 && CALC.target !== 'weak' && CALC.target !== 'all' ? CALC.pool[0][1] : undefined);
     if (el.dataset.term) { e.preventDefault(); if (inSheet || location.hash.startsWith('#/quiz') || location.hash.startsWith('#/review')) return openSheet(el.dataset.term); location.hash = '#/term/' + el.dataset.term; return; }
     if (el.dataset.search) { closeSheet(true); dictState = { q: el.dataset.search, cat: '', st: '' }; location.hash = '#/dict'; return; }
     if (el.dataset.go) { closeSheet(true); return start(el.dataset.go); }
@@ -767,9 +854,9 @@
     toast('ホーム画面です（アプリは終了しません）');
   }
   window.__handleBack = handleBack;
-  window.__app = { get S() { return S; }, get SES() { return SES; }, start, D };
+  window.__app = { get S() { return S; }, get SES() { return SES; }, get CALC() { return CALC; }, start, D };
   (function hookBack() { const cap = window.Capacitor; if (cap && cap.Plugins && cap.Plugins.App && cap.Plugins.App.addListener) { cap.Plugins.App.addListener('backButton', handleBack); return; } if (cap) document.addEventListener('backbutton', handleBack, false); })();
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') handleBack(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') return handleBack(); if (location.hash === '#/calcrun' && CALC) { if (/^[0-9./]$/.test(e.key)) calcKey(e.key); else if (e.key === '-') calcKey('−'); else if (e.key === 'Backspace') calcKey('⌫'); else if (e.key === 'Enter') calcKey('OK'); } });
 
   route();
   window.addEventListener('vis-loaded', () => { if (/^#\/(term|lab)/.test(location.hash)) route(); });
