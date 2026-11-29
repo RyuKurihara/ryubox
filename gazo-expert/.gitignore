@@ -9,3 +9,4 @@ www/js/data.js
 __pycache__/
 *.pyc
 www/js/vis.js
+content/*/past/private/

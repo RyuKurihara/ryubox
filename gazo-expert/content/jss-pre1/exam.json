@@ -1,0 +1,15 @@
+{
+  "id": "jss-pre1",
+  "name": "統計検定 準1級",
+  "short": "統計検定準1級",
+  "org": "日本統計学会",
+  "examDate": "",
+  "durationMin": null,
+  "passScore": null,
+  "targetScore": null,
+  "format": "",
+  "_note": "教材は未作成（空のパック）。形式・時間・配点・合格基準は公式要項で確認した値だけを入れること。未確認の項目は空欄のまま。",
+  "classes": {"A": "知識", "B": "計算", "C": "手順（検定の手順・推定量の導出）", "D": "グラフや出力の読み取り"},
+  "sections": [],
+  "categories": []
+}

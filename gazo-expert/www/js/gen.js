@@ -5,16 +5,20 @@ const GEN = (() => {
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const fmt = (v, d = 2) => { const s = Number(v).toFixed(d); return s.replace(/\.?0+$/, '') || '0'; };
+  // 罠（典型ミス）付きの誤答を優先して選択肢に入れる
   function build(correct, wrongs, n = 4) {
     const key = (c) => (typeof c === 'string' ? c : c.key || c.text);
     const seen = new Set([key(correct)]), ws = [];
-    for (const w of shuffle(wrongs)) { if (ws.length >= n - 1) break; const k = key(w); if (!seen.has(k)) { seen.add(k); ws.push(w); } }
+    const ordered = [...shuffle(wrongs.filter((w) => w && typeof w === 'object' && w.trap)), ...shuffle(wrongs.filter((w) => !(w && typeof w === 'object' && w.trap)))];
+    for (const w of ordered) { if (ws.length >= n - 1) break; const k = key(w); if (!seen.has(k)) { seen.add(k); ws.push(w); } }
     const all = shuffle([correct, ...ws]);
     return { choices: all, answer: all.indexOf(correct) };
   }
+  const T = (v, trap) => ({ v, trap });
   function numChoices(correct, cands, unit = '', d = 2) {
     const c = fmt(correct, d) + unit;
-    const w = cands.filter((x) => isFinite(x) && fmt(x, d) !== fmt(correct, d)).map((x) => fmt(x, d) + unit);
+    const w = [];
+    for (const x of cands) { const v = typeof x === 'object' ? x.v : x; if (!isFinite(v) || fmt(v, d) === fmt(correct, d)) continue; const t = fmt(v, d) + unit; w.push(typeof x === 'object' && x.trap ? { text: t, key: t, trap: x.trap } : t); }
     let k = 1; while (w.length < 6) { w.push(fmt(correct === 0 ? k : correct * (1 + 0.37 * k * (k % 2 ? 1 : -1)), d) + unit); k++; }
     return build(c, w);
   }
@@ -200,7 +204,7 @@ const GEN = (() => {
       const wrong = first === 'R' ? mul(Rh, Th) : mul(Th, Rh);
       const wrong2 = RT(Rm.M, [-tx, -ty]), wrong3 = RT([[Rm.M[0][0], Rm.M[1][0]], [Rm.M[0][1], Rm.M[1][1]]], [tx, ty]);
       const mk = (M) => ({ text: '', key: JSON.stringify(M), figure: { type: 'matrix', data: M } });
-      const c = mk(correct); const b = build(c, [mk(wrong), mk(wrong2), mk(wrong3), mk(RT(Rm.M, [ty, tx]))]);
+      const c = mk(correct); const b = build(c, [{ ...mk(wrong), trap: 'order-reversed' }, { ...mk(wrong2), trap: 'sign-flipped' }, { ...mk(wrong3), trap: 'sign-flipped' }, { ...mk(RT(Rm.M, [ty, tx])), trap: 'orientation-swapped' }]);
       const stepTxt = first === 'R' ? `まず原点まわりに「${Rm.n}」を行い、次に (${tx}, ${ty}) だけ平行移動する` : `まず (${tx}, ${ty}) だけ平行移動し、次に原点まわりに「${Rm.n}」を行う`;
       return { style: 'calc', stem: `点を列ベクトル (x, y, 1)ᵀ で表す（x右・y上）。${stepTxt}合成変換の同次座標行列を選べ。`, ...b, explain: `列ベクトル表現では後に行う変換を左から掛ける。${first === 'R' ? 'T·R' : 'R·T'} を計算する。順序を入れ替えた行列（${first === 'R' ? 'R·T' : 'T·R'}）とは平行移動成分が異なり、合成変換は一般に可換でない。`, terms: ['合成変換', '同次座標', 'アフィン変換'] };
     },
@@ -214,7 +218,7 @@ const GEN = (() => {
       const nn = v[(dy >= 0.5 ? 2 : 0) + (dx >= 0.5 ? 1 : 0)];
       const isNN = Math.random() < 0.3;
       const val = isNN ? nn : bil;
-      const b = numChoices(val, [bil, nn, (v[0] + v[1] + v[2] + v[3]) / 4, (1 - dy) * (1 - dx) * v[0] + dy * dx * v[3], dx * (1 - dy) * v[0] + (1 - dx) * (1 - dy) * v[1] + dx * dy * v[2] + (1 - dx) * dy * v[3], ...v], '', 2);
+      const b = numChoices(val, [T(bil, 'name-confused'), T(nn, 'name-confused'), T((v[0] + v[1] + v[2] + v[3]) / 4, 'definition-overcount'), (1 - dy) * (1 - dx) * v[0] + dy * dx * v[3], T(dx * (1 - dy) * v[0] + (1 - dx) * (1 - dy) * v[1] + dx * dy * v[2] + (1 - dx) * dy * v[3], 'orientation-swapped'), ...v], '', 2);
       return { style: 'calc', stem: `格子点の画素値が f(0,0)=${v[0]}, f(1,0)=${v[1]}, f(0,1)=${v[2]}, f(1,1)=${v[3]} のとき、点 (x, y)=(${dx}, ${dy}) の値を **${isNN ? '最近傍補間' : '双線形補間'}** で求めよ。`, figure: { type: 'grid', data: [[v[0], v[1]], [v[2], v[3]]], max: 200, values: true, caption: '上段 y=0（左 x=0, 右 x=1）、下段 y=1' }, ...b, explain: isNN ? `最も近い格子点の値をそのまま使う → ${nn}` : `f = (1−x)(1−y)f00 + x(1−y)f10 + (1−x)y f01 + xy f11 = ${fmt((1 - dx) * (1 - dy), 4)}×${v[0]} + ${fmt(dx * (1 - dy), 4)}×${v[1]} + ${fmt((1 - dx) * dy, 4)}×${v[2]} + ${fmt(dx * dy, 4)}×${v[3]} = ${fmt(bil)}`, terms: [isNN ? '最近傍補間' : '双線形補間'] };
     },
   };
@@ -251,11 +255,12 @@ const GEN = (() => {
       const kind = pick(['n4', 'n8', 'euler8']);
       if (kind === 'euler8') {
         const h = IP.holes(src, 8), e = n8 - h;
-        const b = numChoices(e, [n8, n4, n4 - IP.holes(src, 4), n8 + h, -h, e + 1, e - 1], '', 0);
+        const hSame = (() => { const H0 = src.length, W0 = src[0].length; const P = [Array(W0 + 2).fill(0), ...src.map((r) => [0, ...r, 0]), Array(W0 + 2).fill(0)]; return IP.label(P.map((r) => r.map((v) => 1 - v)), 8).n - 1; })();
+        const b = numChoices(e, [T(n8 - hSame, 'dual-ignored'), T(n4 - IP.holes(src, 4), 'dual-ignored'), T(n8, 'definition-overcount'), n4, n8 + h, e + 1, e - 1], '', 0);
         return { style: 'calc', stem: '図の2値画像（黒=図形）について、図形を**8連結**（背景は4連結）とみなしたときのオイラー数（連結成分数 − 穴の数）を求めよ。', figure: BG(src), ...b, explain: `8連結の連結成分数 ${n8}、穴の数 ${h} → オイラー数 ${e}。`, terms: ['オイラー数', '8連結'] };
       }
       const c = kind === 'n4' ? n4 : n8;
-      const b = numChoices(c, [n4, n8, n4 + 1, n8 - 1, n4 + 2], '', 0);
+      const b = numChoices(c, [T(kind === 'n4' ? n8 : n4, 'dual-ignored'), n4 + 1, n8 - 1, n4 + 2], '', 0);
       return { style: 'calc', stem: `図の2値画像（黒=図形）を **${kind === 'n4' ? '4連結' : '8連結'}** でラベリングしたときのラベル（連結成分）数を求めよ。`, figure: BG(src), ...b, explain: `4連結では上下左右のみ、8連結では斜めも連結とみなす。4連結: ${n4}個、8連結: ${n8}個。`, terms: ['ラベリング', kind === 'n4' ? '4連結' : '8連結'] };
     },
   };
@@ -278,13 +283,13 @@ const GEN = (() => {
     make() {
       const n = 32;
       const cfgs = [[2, 0], [6, 0], [0, 3], [0, 7], [3, 3], [4, -4], [1, 5], [5, 1]];
-      const pickc = shuffle(cfgs).slice(0, 4); const ans = pickc[0];
+      const ans = pick(cfgs); const perp = [ans[1], -ans[0]]; const same = (p, q) => (p[0] === q[0] && p[1] === q[1]) || (p[0] === -q[0] && p[1] === -q[1]); const pickc = [ans, perp, ...shuffle(cfgs.filter((c) => !same(c, ans) && !same(c, perp))).slice(0, 2)];
       const src = IP.stripes(n, ans[0], ans[1]);
       if (Math.random() < 0.5) {
-        const ch = shuffle(pickc.map((c) => ({ text: '', key: c.join(','), _c: c, figure: { type: 'img', img: IP.spectrum(IP.stripes(n, c[0], c[1])).mag } })));
+        const ch = shuffle(pickc.map((c) => ({ text: '', key: c.join(','), _c: c, figure: { type: 'img', img: IP.spectrum(IP.stripes(n, c[0], c[1])).mag }, ...(c === perp ? { trap: 'orientation-swapped' } : {}) })));
         return { style: 'figure', stem: '左の正弦波縞画像の2次元フーリエ変換の振幅スペクトル（中心が直流成分、対数表示）として正しいものを選べ。', figure: I(src, '入力'), choices: ch, answer: ch.findIndex((c) => c._c === ans), explain: '正弦波縞のスペクトルは直流成分（中心）に対して点対称な2点となる。点は**縞と直交する方向**に並び、縞が細かい（周波数が高い）ほど中心から遠くなる。', terms: ['フーリエ変換', '振幅スペクトル', '空間周波数'] };
       }
-      const ch = shuffle(pickc.map((c) => ({ text: '', key: c.join(','), _c: c, figure: { type: 'img', img: IP.stripes(n, c[0], c[1]) } })));
+      const ch = shuffle(pickc.map((c) => ({ text: '', key: c.join(','), _c: c, figure: { type: 'img', img: IP.stripes(n, c[0], c[1]) }, ...(c === perp ? { trap: 'orientation-swapped' } : {}) })));
       return { style: 'figure', stem: '図は、ある画像の振幅スペクトル（中心が直流成分）である。元の画像として正しいものを選べ。', figure: I(IP.spectrum(src).mag, 'スペクトル'), choices: ch, answer: ch.findIndex((c) => c._c === ans), explain: 'スペクトルの2点を結ぶ方向が縞の法線方向（縞の並ぶ方向）、中心からの距離が空間周波数（縞の細かさ）を表す。', terms: ['フーリエ変換', '振幅スペクトル', '空間周波数'] };
     },
   };
@@ -307,7 +312,7 @@ const GEN = (() => {
       const mode = Math.random();
       if (mode < 0.6) {
         const Z = (f * B) / d;
-        const b = numChoices(Z, [(f * d) / B / 1000, (B * d) / f, (f * B) / (2 * d), Z * 2, (f / d) * B * 10, Z / 10], ' m', 3);
+        const b = numChoices(Z, [T((f * d) / B / 1000, 'order-reversed'), (B * d) / f, T((f * B) / (2 * d), 'half-forgotten'), Z * 2, (f / d) * B * 10, Z / 10], ' m', 3);
         return { style: 'calc', stem: `平行ステレオカメラで、焦点距離 f = ${f} 画素、基線長 B = ${B} m のとき、ある点の視差が d = ${d} 画素であった。この点までの奥行き Z を求めよ。`, ...b, explain: `Z = fB / d = ${f}×${B} / ${d} = ${fmt(Z, 3)} m。視差は奥行きに反比例する。`, terms: ['平行ステレオ', '視差', '基線長'] };
       }
       const Z = (f * B) / d; const dZ = (Z * Z) / (f * B);
@@ -347,11 +352,11 @@ const GEN = (() => {
       const ratio = Math.pow(2, k);
       const mode = Math.random();
       if (mode < 0.5) {
-        const b = numChoices(ratio, [k, 1 / ratio, F2 / F1, ratio * 2, ratio / 2], ' 倍', 3);
+        const b = numChoices(ratio, [k, T(1 / ratio, 'effect-reversed'), T(F2 / F1, 'half-forgotten'), ratio * 2, ratio / 2], ' 倍', 3);
         return { style: 'calc', stem: `絞りを F${F1} から F${F2} に絞ったとき、同じ明るさ（露光量）を得るにはシャッタースピード（露光時間）を何倍にすればよいか。`, ...b, explain: `像面照度は (1/F)² に比例。(${F2}/${F1})² ≈ 2^${k} = ${ratio} 倍の露光時間が必要（F値は√2倍ごとに1段＝光量1/2）。`, terms: ['F値', '絞り', '露出'] };
       }
       const t = pick([1 / 125, 1 / 250, 1 / 60]);
-      const b = build('被写界深度は深くなり、同じ露出には露光時間を長くする必要がある', ['被写界深度は浅くなり、露光時間を短くできる', '被写界深度は浅くなり、露光時間を長くする必要がある', '被写界深度は変化せず、露光時間のみ短くなる', '被写界深度は深くなり、露光時間を短くできる']);
+      const b = build('被写界深度は深くなり、同じ露出には露光時間を長くする必要がある', [{ text: '被写界深度は浅くなり、露光時間を短くできる', trap: 'effect-reversed' }, { text: '被写界深度は浅くなり、露光時間を長くする必要がある', trap: 'effect-reversed' }, '被写界深度は変化せず、露光時間のみ短くなる', { text: '被写界深度は深くなり、露光時間を短くできる', trap: 'effect-reversed' }]);
       return { style: 'text', stem: `F${F1}・1/${Math.round(1 / t)}秒で適正露出の撮影条件から、絞りを F${F2} に変更した。正しい記述を選べ。`, ...b, explain: 'F値を大きくする（絞る）と開口が小さくなり、錯乱円が小さくなるため被写界深度は深くなる。一方、光量は減るため露光時間を長くするかISO感度を上げる必要がある。', terms: ['F値', '被写界深度', '絞り'] };
     },
   };
@@ -385,10 +390,10 @@ const GEN = (() => {
       const sym = 'ABCDE'.slice(0, p.length).split('');
       const tbl = { type: 'table', head: ['記号', ...sym], rows: [['生起確率', ...p]] };
       if (Math.random() < 0.5) {
-        const b = numChoices(H, [L, Math.log2(p.length), H + 0.25, H - 0.2, 1], ' ビット', 3);
+        const b = numChoices(H, [T(L, 'name-confused'), Math.log2(p.length), H + 0.25, H - 0.2, 1], ' ビット', 3);
         return { style: 'calc', stem: '表の生起確率をもつ情報源（各記号は独立）のエントロピー（1記号あたりの平均情報量）を求めよ。', figure: tbl, ...b, explain: `H = −Σ p log₂p = ${fmt(H, 3)} ビット。等確率なら log₂N が最大値。`, terms: ['エントロピー', '情報量'] };
       }
-      const b = numChoices(L, [H, Math.log2(p.length), Math.ceil(Math.log2(p.length)), L + 0.3, L - 0.2], ' ビット', 3);
+      const b = numChoices(L, [T(H, 'name-confused'), Math.log2(p.length), Math.ceil(Math.log2(p.length)), L + 0.3, L - 0.2], ' ビット', 3);
       return { style: 'calc', stem: '表の生起確率をもつ記号をハフマン符号化したときの平均符号長（1記号あたり）を求めよ。', figure: tbl, ...b, explain: `各記号の符号長は ${sym.map((s, i) => `${s}:${len[i]}`).join(', ')}。平均符号長 = Σ pᵢlᵢ = ${fmt(L, 3)} ビット（エントロピー ${fmt(H, 3)} 以上、H+1 未満）。`, terms: ['ハフマン符号', 'エントロピー'] };
     },
   };
@@ -416,7 +421,7 @@ const GEN = (() => {
     make() {
       const mse = pick([6.5025, 65.025, 16.256, 26.01, 4.064, 260.1]);
       const p = 10 * Math.log10((255 * 255) / mse);
-      const b = numChoices(p, [20 * Math.log10(255 / mse), 10 * Math.log10(255 / mse), p + 3, p - 6, p * 2], ' dB', 1);
+      const b = numChoices(p, [T(20 * Math.log10(255 / mse), 'half-forgotten'), T(10 * Math.log10(255 / mse), 'half-forgotten'), p + 3, p - 6, p * 2], ' dB', 1);
       return { style: 'calc', stem: `8ビット画像（最大値255）において、原画像と処理画像の平均二乗誤差 MSE が ${mse} であった。PSNR = 10 log₁₀(255²/MSE) を求めよ。`, ...b, explain: `255² = 65025。65025/${mse} = ${fmt(65025 / mse, 1)}。10log₁₀(…) = ${fmt(p, 1)} dB。MSEが1/10になるとPSNRは10dB上がる。`, terms: ['PSNR', 'MSE'] };
     },
   };
@@ -493,15 +498,125 @@ const GEN = (() => {
     make() {
       const pitch = pick([2, 2.5, 4, 5, 8]); // μm
       const fs = 1000 / pitch; const ny = fs / 2;
-      const b = numChoices(ny, [fs, fs / 4, ny * 2 / 3, 1000 / (2 * pitch * 2), pitch / 2], ' 本/mm', 2);
+      const b = numChoices(ny, [T(fs, 'half-forgotten'), fs / 4, ny * 2 / 3, 1000 / (2 * pitch * 2), pitch / 2], ' 本/mm', 2);
       return { style: 'calc', stem: `画素ピッチ ${pitch} μm のイメージセンサで再現できる最大の空間周波数（ナイキスト周波数）を [本/mm]（=周期/mm）で求めよ。`, ...b, explain: `標本化周波数 fs = 1/${pitch}μm = ${fmt(fs)} 本/mm。ナイキスト周波数は fs/2 = ${fmt(ny)} 本/mm。これを超える成分は折り返し（エイリアシング、モアレ）を生じる。`, terms: ['標本化定理', 'ナイキスト周波数', 'エイリアシング'] };
     },
   };
 
-  const list = Object.entries(G).map(([k, g]) => ({ key: k, cat: g.cat, title: g.title }));
+  // ===== 罠つき生成（FR-5 追加分） =====
+  const M3 = (M) => ({ type: 'matrix', data: M.map((r) => r.map((v) => (Math.abs(v) < 1e-9 ? 0 : +(+v).toFixed(3)))) });
+  const mul3 = (A, B) => A.map((r, i) => B[0].map((_, j) => r.reduce((s, _, k) => s + A[i][k] * B[k][j], 0)));
+  G.centerRot = {
+    cat: 'geo', title: '中心まわりの回転の行列',
+    make() {
+      const cx = R(1, 5), cy = R(1, 5); const rs = [[90, [[0, -1], [1, 0]]], [-90, [[0, 1], [-1, 0]]], [180, [[-1, 0], [0, -1]]]]; const [ang, Rm] = pick(rs);
+      const Rh = [[Rm[0][0], Rm[0][1], 0], [Rm[1][0], Rm[1][1], 0], [0, 0, 1]], Tp = [[1, 0, cx], [0, 1, cy], [0, 0, 1]], Tm = [[1, 0, -cx], [0, 1, -cy], [0, 0, 1]];
+      const ok = mul3(Tp, mul3(Rh, Tm)), rev = mul3(Tm, mul3(Rh, Tp)), noBack = mul3(Rh, Tm), noMove = Rh;
+      const mk = (M, trap) => ({ text: '', key: JSON.stringify(M), figure: M3(M), ...(trap ? { trap } : {}) });
+      const c = mk(ok); const b = build(c, [mk(rev, 'order-reversed'), mk(noBack, 'half-forgotten'), mk(noMove, 'definition-overcount'), mk(mul3(Tm, mul3(Rh, Tm)), 'sign-flipped')]);
+      return { style: 'calc', cls: 'C', stem: `点を列ベクトル (x, y, 1)ᵀ で表す（x右・y上）。点 (${cx}, ${cy}) を中心に反時計回りに ${ang}° 回転する同次座標の変換行列を選べ。`, ...b, explain: `中心を原点に移す T(−c) → 原点まわりに回す R → 元に戻す T(+c)。行列は<b>右から</b>作用するので T(+c)·R·T(−c) と並ぶ。順序を逆にした T(−c)·R·T(+c) は別の点まわりの回転になる。確かめ方：中心 (${cx}, ${cy}) を代入すると動かない（不動点）ことを確認する。`, terms: ['合成変換', '同次座標'] };
+    },
+  };
+  G.chainDiff = {
+    cat: 'code', title: '差分チェイン符号',
+    make() {
+      const n = 6; const code = [pick([0, 1, 2, 3, 4, 5, 6, 7])]; for (let i = 1; i < n; i++) code.push((code[i - 1] + pick([0, 0, 1, 1, 2, 7, 7, 6])) % 8);
+      const diff = code.slice(1).map((c, i) => (c - code[i] + 8) % 8); const flip = code.slice(1).map((c, i) => (code[i] - c + 8) % 8);
+      const s = (a) => a.join(' '); const c = s(diff);
+      const b = build(c, [{ text: s(flip), trap: 'sign-flipped' }, { text: s(code.slice(1)), trap: 'definition-overcount' }, { text: s(diff.map((d) => (d + 1) % 8)), trap: 'order-reversed' }, s(code.slice(0, -1))]);
+      const comp = { type: 'grid', data: [[3, 2, 1], [4, '●', 0], [5, 6, 7]], max: 9, values: true, caption: '方向の番号（0=右、反時計回り）' };
+      return { style: 'calc', cls: 'C', stem: `8方向チェイン符号 ${s(code)} の差分チェイン符号（各点で「次の方向 − 今の方向」を 0〜7 の範囲に直したもの）を選べ。`, figure: comp, ...b, explain: `差分 = (次 − 今) mod 8。${code.slice(1).map((c2, i) => `${c2}−${code[i]}→${diff[i]}`).join('、')}。0は直進、1〜3は左折（反時計回り）、5〜7は右折。<b>今−次</b>で計算すると符号が逆（右と左が入れ替わる）になる。`, terms: ['差分チェーンコード', 'チェーンコード'] };
+    },
+  };
+  // 細線（端点・分岐点）：分岐から腕を斜めに出すので、定義どおり数えると答えが1つに決まる
+  const SKEL = [
+    [[[1, 2], [2, 2], [3, 2], [4, 2], [5, 3], [5, 4], [5, 5], [5, 6], [5, 7], [5, 8]]],
+    [[[5, 1], [5, 2], [5, 3], [5, 4], [5, 5], [4, 6], [3, 7], [2, 8], [6, 6], [7, 7], [8, 8]]],
+    [[[1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7], [8, 8], [3, 5], [2, 6], [1, 7], [7, 5], [8, 4], [9, 3]]],
+    [[[1, 5], [2, 5], [3, 5], [4, 5], [5, 4], [6, 3], [7, 2], [5, 6], [6, 7], [7, 8], [8, 8], [9, 8], [8, 1]]],
+    [[[2, 1], [2, 2], [2, 3], [2, 4], [2, 5], [3, 6], [4, 7], [5, 7], [6, 7], [7, 6], [7, 5], [7, 4], [6, 3]]],
+    [[[5, 8], [5, 7], [5, 6], [5, 5], [4, 4], [3, 3], [2, 2], [2, 1], [6, 4], [7, 3], [8, 2], [9, 2]]],
+  ];
+  G.endpoints = {
+    cat: 'binary', title: '細線の端点・分岐点の数',
+    make() {
+      const S = 10; const pts = pick(SKEL)[0]; const rot = R(0, 3), fl = Math.random() < 0.5;
+      const G0 = Array.from({ length: S }, () => Array(S).fill(0)); pts.forEach(([x, y]) => { let X = x, Y = y; if (fl) X = S - 1 - X; for (let k = 0; k < rot; k++) [X, Y] = [S - 1 - Y, X]; G0[Y][X] = 1; });
+      let ep = 0, br = 0, corner = 0; const nb = [[1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1], [1, 1]];
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (G0[y][x]) { const ns = nb.filter(([dx, dy]) => G0[y + dy] && G0[y + dy][x + dx]); if (ns.length === 1) ep++; else if (ns.length >= 3) br++; else if (ns.length === 2 && !(ns[0][0] === -ns[1][0] && ns[0][1] === -ns[1][1])) corner++; }
+      const ask = Math.random() < 0.5 ? 'ep' : 'br'; const val = ask === 'ep' ? ep : br;
+      const b = numChoices(val, ask === 'br' ? [T(br + corner, 'definition-overcount'), T(ep, 'name-confused'), br + 1] : [T(ep + corner, 'definition-overcount'), T(br, 'name-confused'), ep + 1], '', 0);
+      return { style: 'calc', cls: 'C', stem: `図は細線化された2値画像（黒=1）である。8近傍の黒画素が1つの画素を<b>端点</b>、3つ以上の画素を<b>分岐点</b>とする。<b>${ask === 'ep' ? '端点' : '分岐点'}</b>の数を求めよ。`, figure: { type: 'grid', data: G0, max: 1, values: false }, ...b, explain: `各黒画素の8近傍の黒画素を数える。端点（1つ）＝${ep}個、分岐点（3つ以上）＝${br}個。曲がり角（2つ・向きが変わるだけ）＝${corner}個は<b>端点でも分岐点でもない</b>。角やフックの根元を分岐点に数えるのが典型ミス。`, terms: ['細線化', '端点'] };
+    },
+  };
+  G.freqBand = {
+    cat: 'freq', title: '周波数フィルタの帯 → 結果画像',
+    make() {
+      const n = 32, fa = pick([3, 4, 5]), fb = pick([6, 7]); const V0 = IP.stripes(n, fa, 0), H0 = IP.stripes(n, 0, fb); const src = IP.map(V0, (v, i) => (v + H0.d[i]) / 2);
+      const keep = pick(['u', 'v']); // 横軸(u)上の帯を通す → 縦縞が残る
+      const mask = IP.img(n, n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) mask.d[y * n + x] = (keep === 'u' ? Math.abs(y - n / 2) <= 1 : Math.abs(x - n / 2) <= 1) ? 255 : 0;
+      const flat = IP.img(n, n, 128); const ok = keep === 'u' ? V0 : H0, sw = keep === 'u' ? H0 : V0;
+      const mk = (im, key, trap) => ({ text: '', key, figure: { type: 'img', img: im }, ...(trap ? { trap } : {}) });
+      const c = mk(ok, 'ok'); const b = build(c, [mk(sw, 'sw', 'orientation-swapped'), mk(src, 'both', 'definition-overcount'), mk(flat, 'none')]);
+      return { style: 'figure', cls: 'D', stem: '縦縞と横縞を重ねた画像の2次元フーリエ変換に、図のマスク（白=通す、中心=直流）を掛けて逆変換した。結果の画像を選べ。', figures: [{ type: 'img', img: src, caption: '入力' }, { type: 'img', img: mask, caption: 'マスク' }], ...b, explain: `マスクは${keep === 'u' ? '横軸（水平方向の周波数）' : '縦軸（垂直方向の周波数）'}上の帯を通す。<b>スペクトルの点は縞と直交する方向に並ぶ</b>ので、縦縞（濃淡が横に変化）の成分は横軸上、横縞の成分は縦軸上にある → ${keep === 'u' ? '縦縞' : '横縞'}だけが残る。帯と同じ向きの縞を選ぶのが典型ミス。`, terms: ['フーリエ変換', '空間周波数'] };
+    },
+  };
+  G.stripeSampling = {
+    cat: 'cam', title: '縞の周期 → 必要な標本間隔',
+    make() {
+      const px = pick([0.4, 0.6, 0.8, 1.0, 1.2]), py = pick([0.5, 0.9, 1.5, 2.0]); if (px === py) return G.stripeSampling.make();
+      const mn = Math.min(px, py), mx = Math.max(px, py);
+      const b = numChoices(mn / 2, [T(mn, 'half-forgotten'), T(mx / 2, 'orientation-swapped'), T(mx, 'half-forgotten'), (px + py) / 4], ' mm', 2);
+      return { style: 'calc', cls: 'B', stem: `横方向の周期 ${px} mm の縦縞と、縦方向の周期 ${py} mm の横縞が重なった模様を撮影する。エイリアシングを起こさずに標本化するための、標本間隔（縦横共通）の最大値を求めよ。`, ...b, explain: `標本化定理：1周期あたり2点以上（間隔 ≤ 周期/2）。両方の縞を満たすには<b>細かい方（短い方）の周期</b> ${mn} mm の半分 = ${fmt(mn / 2)} mm 以下。周期そのもの（半分を忘れる）や、長い方の周期で計算するのが典型ミス。`, terms: ['標本化定理', 'エイリアシング'] };
+    },
+  };
+  G.pointLight = {
+    cat: 'd3', title: '点光源とランバート面の明るさ',
+    make() {
+      const hgt = pick([1, 2, 3]), d = pick([1, 2, 3, 4]) * (hgt === 3 ? 1 : 1); const r = Math.hypot(hgt, d), cos = hgt / r;
+      const ratio = (cos / (r * r)) / (1 / (hgt * hgt));
+      const b = numChoices(ratio, [T(cos, 'half-forgotten'), T((hgt * hgt) / (r * r), 'half-forgotten'), T(hgt / r / r * hgt, 'half-forgotten'), T(1 / ratio, 'effect-reversed')], ' 倍', 3);
+      const svg = `<svg viewBox='0 0 260 130' xmlns='http://www.w3.org/2000/svg'><rect width='260' height='130' fill='#fff'/><line x1='10' y1='110' x2='250' y2='110' stroke='#333' stroke-width='2'/><circle cx='60' cy='${110 - hgt * 25}' r='6' fill='#e9a23b'/><text x='68' y='${108 - hgt * 25}' font-size='11'>光源</text><line x1='60' y1='${110 - hgt * 25}' x2='60' y2='110' stroke='#999' stroke-dasharray='3 2'/><line x1='60' y1='${110 - hgt * 25}' x2='${60 + d * 40}' y2='110' stroke='#e33'/><circle cx='60' cy='110' r='4' fill='#3563e9'/><text x='50' y='126' font-size='11'>A</text><circle cx='${60 + d * 40}' cy='110' r='4' fill='#3563e9'/><text x='${56 + d * 40}' y='126' font-size='11'>B</text><text x='36' y='${112 - hgt * 12}' font-size='10'>h=${hgt}</text><text x='${50 + d * 20}' y='106' font-size='10'>d=${d}</text></svg>`;
+      return { style: 'calc', cls: 'B', stem: `完全拡散（ランバート）面の真上 h=${hgt} に点光源がある。真下の点 A に対する、水平距離 d=${d} 離れた点 B の明るさ（照度）の比 E_B/E_A を求めよ。`, figure: { type: 'svg', svg }, ...b, explain: `照度 E ∝ cosθ / r²（逆2乗則×入射角）。A: r=${hgt}, cosθ=1。B: r=√(${hgt}²+${d}²)=${fmt(r, 3)}, cosθ=h/r=${fmt(cos, 3)}。比 = (cosθ/r²)/(1/h²) = (h/r)³ = ${fmt(ratio, 3)}。距離の2乗を忘れる・cosθ を忘れるのが典型ミス。`, terms: ['ランバート反射'] };
+    },
+  };
+  G.logShape = {
+    cat: 'filter', title: 'LoG・DoGの断面の形',
+    make() {
+      const f = { log: (u) => (u * u - 2) * Math.exp(-u * u / 2), nlog: (u) => -(u * u - 2) * Math.exp(-u * u / 2), gauss: (u) => 2 * Math.exp(-u * u / 2), deriv: (u) => -2 * u * Math.exp(-u * u / 2) };
+      const kinds = [['log', 'LoG(x) = (x² − 2σ²)/(2πσ⁶) · exp(−x²/(2σ²))', 'nlog'], ['nlog', '−LoG(x) = (2σ² − x²)/(2πσ⁶) · exp(−x²/(2σ²))', 'log'], ['nlog', 'DoG(x) = G_σ₁(x) − G_σ₂(x)（σ₁ < σ₂、G はガウス関数）', 'log'], ['deriv', 'G′(x) = −x/(√(2π)σ³) · exp(−x²/(2σ²))', 'deriv']];
+      const [ans, formula, flip] = pick(kinds);
+      const plot = (g, key, trap) => { let pts = ''; for (let u = -4; u <= 4.001; u += 0.1) pts += `${(130 + u * 28).toFixed(1)},${(60 - g(u) * 20).toFixed(1)} `; return { text: '', key, figure: { type: 'svg', svg: `<svg viewBox='0 0 260 120' xmlns='http://www.w3.org/2000/svg'><rect width='260' height='120' fill='#fff'/><line x1='10' y1='60' x2='250' y2='60' stroke='#bbb'/><line x1='130' y1='10' x2='130' y2='110' stroke='#bbb'/><polyline points='${pts}' fill='none' stroke='#3563e9' stroke-width='2.5'/></svg>` }, ...(trap ? { trap } : {}) }; };
+      const flipFn = ans === 'deriv' ? (u) => -f.deriv(u) : f[flip];
+      const c = plot(f[ans], 'ok'); const b = build(c, [plot(flipFn, 'flip', 'sign-flipped'), plot(f.gauss, 'gauss', 'name-confused'), plot(ans === 'deriv' ? f.log : f.deriv, 'other', 'name-confused')]);
+      return { style: 'figure', cls: 'B', stem: `次の関数の断面（x を横軸）の形を選べ。\n${formula}`, ...b, explain: `式の読み方：①正の定数（1/(2πσ⁶) など）は形に影響しないので1とみなす ②u = x/σ と置く ③<b>u = 0（中心）を代入</b>して符号を見る ④u² しかなければ左右対称、u が1乗で残れば奇関数 ⑤exp(−u²/2) が勝って遠くで0に近づく。${ans === 'log' ? 'LoG は中心が負に凹み、外側に小さな正の山。' : ans === 'nlog' ? '中心が正の山で外側がわずかに負（メキシカンハット）。DoG（細いガウス − 太いガウス）も同じ形。' : '奇関数：左が正、右が負（x>0 で負）。'}符号を逆に読むのが典型ミス。`, terms: ['LoGフィルタ', 'DoGフィルタ'] };
+    },
+  };
+  const AB = [
+    ['F値を大きくする（絞る）', '被写界深度', '深くなる', '浅くなる', 'F値→∞＝ピンホールで、全部にピントが合う（深い）'],
+    ['F値を1段大きくする', '像面の明るさ', '1/2 になる', '2 倍になる', 'F値は口径の逆数：口径が小さく（面積1/2）なる'],
+    ['露光時間を長くする', '動いている被写体のブレ', '大きくなる', '小さくなる', '露光時間→0 なら止まって写る'],
+    ['ゲイン（ISO感度）を上げる', '画像のノイズ', '目立つようになる', '目立たなくなる', 'ゲインは信号とノイズを一緒に増幅する'],
+    ['焦点距離を長くする（撮影距離は同じ）', '画角', '狭くなる', '広くなる', '焦点距離→∞ で1点しか見えない'],
+    ['撮影距離を遠くする（焦点距離・F値は同じ）', '被写界深度', '深くなる', '浅くなる', '無限遠を撮るとほぼ全部ピントが合う'],
+    ['焦点距離を長くする（撮影距離・F値は同じ）', '被写界深度', '浅くなる', '深くなる', '望遠ほど背景がよくボケる'],
+    ['画素ピッチを小さくする（光学系は同じ）', 'ナイキスト周波数', '高くなる', '低くなる', 'ピッチ→0 ならいくらでも細かい模様を写せる'],
+  ];
+  G.abRelation = {
+    cat: 'cam', title: '「AならB」型（F値・露光・ゲイン）',
+    make() {
+      const [a, bq, ok, rev, ext] = pick(AB);
+      const b = build(ok, [{ text: rev, trap: 'effect-reversed' }, '変化しない', ok.includes('1/2') ? '1/4 になる' : '最初は増えてから減る']);
+      return { style: 'text', cls: 'A', stem: `他の条件を変えずに<b>${a}</b>と、<b>${bq}</b>はどうなるか。`, ...b, explain: `${bq}は${ok}。<b>見直しのコツ＝極端な場合を1つ当てはめる</b>：${ext}。向きを逆に覚えている（効果の向きの逆）のが典型ミス。`, terms: ['被写界深度', 'F値'] };
+    },
+  };
+
+  // 生成器ごとの種類（A〜D）と出題パターン
+  const META = { filterOut: ['D', 'filter-result'], filterWhich: ['D', 'filter-result'], convCalc: ['B', 'edge-prewitt'], toneOut: ['D', 'tone-curve'], histWhich: ['D', 'tone-curve'], equalizeCalc: ['B', 'tone-curve'], affineOut: ['C', 'geo-order'], affineWhich: ['C', 'geo-order'], compose: ['C', 'geo-order'], centerRot: ['C', 'geo-order'], interp: ['B', 'bilinear'], morph: ['C', 'morph-order'], labelCount: ['C', 'bin-dual'], dist: ['B', 'distance'], endpoints: ['C', 'thin-endpoint'], fourier: ['D', 'spectrum-amp'], freqFilter: ['D', 'freq-band'], freqBand: ['D', 'freq-band'], stereo: ['B', 'stereo'], perspective: ['B', 'pinhole'], thinlens: ['B', 'thin-lens'], fnumber: ['B', 'aperture'], abRelation: ['A', 'aperture'], sampling: ['B', 'nyquist'], stripeSampling: ['B', 'nyquist'], dataSize: ['B', 'data-size'], entropy: ['B', 'entropy'], chainDiff: ['C', 'chain-diff'], colorCalc: ['B', 'color-calc'], psnr: ['B', 'color-calc'], hough: ['B', 'hough'], match: ['B', 'match'], cnnSize: ['B', 'cnn'], prf: ['B', 'metrics'], pointLight: ['B', 'point-light'], logShape: ['B', 'formula-sign'] };
+  const list = Object.entries(G).map(([k, g]) => ({ key: k, cat: g.cat, title: g.title, cls: (META[k] || [])[0] || 'B', pattern: (META[k] || [])[1] || null }));
   function make(key) {
     const g = G[key]; const q = g.make();
-    return Object.assign({ id: 'gen:' + key, gen: key, cat: g.cat, level: 2, title: g.title }, q);
+    return Object.assign({ id: 'gen:' + key, gen: key, cat: g.cat, level: 2, title: g.title, cls: (META[key] || [])[0] || 'B', pattern: (META[key] || [])[1] || null }, q);
   }
   return { list, make, keys: Object.keys(G) };
 })();

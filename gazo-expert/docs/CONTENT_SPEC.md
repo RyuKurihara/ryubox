@@ -68,3 +68,37 @@
 - `{"type":"table","head":["…"],"rows":[["…"]]}`
 - `{"type":"svg","svg":"<svg viewBox='0 0 200 120' xmlns='http://www.w3.org/2000/svg'>…</svg>"}` 図解（シングルクォート推奨、200〜320幅程度、文字は font-size 10〜14）
 - 複数図は `"figures":[...]`
+
+---
+
+# v3 追加（試験パック・罠・変化問題）
+
+## 試験パック構造（FR-16）
+```
+content/<examId>/exam.json          名称・時間・大問構成(sections)・配点・合格基準・分野(categories)。未確認の値は空欄/null
+content/<examId>/terms|questions|visual/*.json
+content/<examId>/patterns.json      出題パターン（id, name, cat, cls(A-D), gens:[生成器], steppers:[手続き], kw:[推定用キーワード], cue:1行キュー, def:定義文1つ）
+content/<examId>/past/*.tags.json   過去問のタグのみ（no, sec, type, pattern, formulaType）。本文は入れない
+content/<examId>/past/private/      本文を置くなら（.gitignore 済み）。アプリでは端末内保存の「取り込み」を使う
+```
+`cgarts-ip-expert`（現行教材）と `jss-pre1`（統計検定準1級、空）を用意。設定画面で切り替える。
+
+## 問題の追加フィールド（すべて任意。`node tools/build.mjs` が検証する：NF-3）
+| フィールド | 内容 |
+|---|---|
+| `choices[i].trap` | 誤答の罠タグ：order-reversed / sign-flipped / orientation-swapped / dual-ignored / half-forgotten / name-confused / definition-overcount / effect-reversed（正解の選択肢には付けない） |
+| `pattern` | patterns.json の id。省略時はキーワードから推定 |
+| `cls` | 種類 A 知識・B 代入計算・C 図の手順処理・D 見た目の判断。省略時は style とパターンから推定 |
+| `formulaType` | 式の型（gauss, gauss-poly, inverse-square, similar-ratio, power, log-sum, linear-interp, matrix-product, convolution-sum, inner-product, complex-exp, sinc, …） |
+| `variantOf` | 変化問題として使う問題IDまたは生成器キー。省略時はパターンの生成器→同パターンの別問題→同じ用語の別問題の順 |
+
+## 用語の `layers`（FR-9、M3 で埋める）
+`word`（必須）、`formula: {expr, vars:[{sym, meaning, range(必須・空はビルドエラー), unit}], type, shape, probes}`、`figure`。任意：`phenomenon, knob, code, field, ifUnknown`。
+
+## 過去問の取り込み形式（端末内のみ保存）
+```json
+{ "id": "2026B", "title": "2026年後期",
+  "questions": [ { "no": "2a", "sec": 2, "type": "B", "pattern": "pinhole", "formulaType": "similar-ratio",
+                   "stem": "…", "choices": ["…","…","…","…"], "answer": 0, "explain": "任意", "points": 2.5 } ] }
+```
+`points` を省くと exam.json の大問の配点を使う。

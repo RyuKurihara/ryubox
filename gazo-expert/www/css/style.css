@@ -125,3 +125,33 @@ ol.steps{margin:0;padding-left:22px}ol.steps li{margin:4px 0}
 .modal-bg{position:fixed;inset:0;background:#0008;z-index:40;display:flex;align-items:center;justify-content:center;padding:20px}
 .modal{background:var(--bg);border-radius:16px;padding:18px;max-width:420px;width:100%;box-shadow:0 10px 40px #0005}
 .modal p{margin:0 0 14px;font-size:16px;line-height:1.6}
+
+/* ---- v3: 本番戦略・申告・ステッパー ---- */
+.card.alert{border-color:var(--ng);background:var(--ngbg)}
+.mode.hl{border:2px solid var(--acc)}
+.trapbox{background:var(--ngbg);color:var(--ng);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px}
+.cuebox{background:var(--warnbg);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px}
+.cuebox.big2{font-size:16px}
+.decl{width:100%}.decl .sub{margin-bottom:4px;text-align:center}
+.declrow{display:flex;gap:6px}.declrow.wrap{flex-wrap:wrap}.declrow .btn{flex:1 1 30%}
+.btn.sm2{padding:11px 6px;font-size:14px}
+.actionbar .in .btn.sm2{flex:0 0 auto;min-width:54px}
+.segbar{display:flex;gap:4px;flex-wrap:wrap;font-size:12px;margin-bottom:6px}
+.segbar span{padding:2px 8px;border-radius:99px;background:var(--line);color:var(--sub)}
+.segbar span.on{background:var(--acc);color:#fff}.segbar .qt{margin-left:auto;background:none}
+.pulse{animation:pulse 1s infinite}@keyframes pulse{50%{filter:brightness(1.25);transform:scale(1.02)}}
+.navgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:10px}
+.navcell{padding:10px 0;border-radius:8px;border:1px solid var(--line);background:var(--card);font-size:12px;cursor:pointer;color:var(--fg)}
+.navcell.done{background:var(--acc2);color:var(--acc)}.navcell.flag{background:var(--warnbg);color:var(--warn);font-weight:700}
+.navcell.ab{outline:2px solid var(--ng)}
+.tocrow{display:flex;justify-content:space-between;width:100%;padding:13px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin:6px 0;cursor:pointer;color:var(--fg);font-size:15px}
+.dateinput{display:block;margin-top:8px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);font-size:16px}
+.oktxt{color:var(--ok)}.ngtxt{color:var(--ng)}
+table.stepgrid td{width:24px;height:24px}
+.actionbar .decl .btn,.declrow .btn{width:auto;display:block;flex:1 1 0;min-width:0;padding:11px 2px;font-size:14px}
+.declrow.wrap .btn{flex:1 1 30%}
+.actionbar .in{flex-wrap:nowrap}
+.actionbar .in > .btn.sm2{flex:0 0 auto;width:auto;min-width:54px}
+.toast{max-width:92vw;width:max-content;border-radius:12px;text-align:center;line-height:1.5;padding:8px 14px}
+
+.exdecl{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:10px}.exdecl .chip{margin:0}.chip.on{background:var(--acc);color:#fff}

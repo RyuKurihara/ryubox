@@ -1,0 +1,17 @@
+{
+  "id": "2026B",
+  "title": "2026年後期 本番（タグのみ・本文なし）",
+  "_note": "問題本文は著作物なので含めない。問題番号・種類・パターン・式の型だけ。",
+  "questions": [
+    {"no":"1(1)","sec":1,"type":"A"},{"no":"1(2)","sec":1,"type":"A","pattern":"ip-neighbor"},{"no":"1(3)","sec":1,"type":"A"},{"no":"1(4)","sec":1,"type":"A"},
+    {"no":"2a","sec":2,"type":"B","pattern":"pinhole","formulaType":"similar-ratio"},{"no":"2b","sec":2,"type":"B"},{"no":"2c","sec":2,"type":"A","pattern":"aperture","formulaType":"inverse-square"},{"no":"2d","sec":2,"type":"B","pattern":"nyquist"},
+    {"no":"3a","sec":3,"type":"B","formulaType":"power"},{"no":"3b","sec":3,"type":"A","pattern":"purkinje"},{"no":"3c","sec":3,"type":"A","pattern":"cie-negative"},{"no":"3d","sec":3,"type":"A"},
+    {"no":"4a","sec":4,"type":"D"},{"no":"4b","sec":4,"type":"A","pattern":"edge-prewitt","formulaType":"convolution-sum"},{"no":"4c","sec":4,"type":"B","pattern":"formula-sign","formulaType":"gauss-poly"},{"no":"4d","sec":4,"type":"A"},{"no":"4e","sec":4,"type":"B","formulaType":"convolution-sum"},
+    {"no":"5a","sec":5,"type":"A"},{"no":"5b","sec":5,"type":"A","pattern":"spectrum-amp","formulaType":"complex-exp"},{"no":"5c","sec":5,"type":"D","pattern":"freq-band"},{"no":"5d","sec":5,"type":"D"},
+    {"no":"6a","sec":6,"type":"B"},{"no":"6b","sec":6,"type":"C","pattern":"geo-order","formulaType":"matrix-product"},{"no":"6c","sec":6,"type":"C","pattern":"geo-order","formulaType":"matrix-product"},{"no":"6d","sec":6,"type":"B","pattern":"bilinear","formulaType":"linear-interp"},
+    {"no":"7a","sec":7,"type":"A","pattern":"threshold-ptile"},{"no":"7b","sec":7,"type":"C","pattern":"bin-dual"},{"no":"7c","sec":7,"type":"D","pattern":"morph-order"},{"no":"7d","sec":7,"type":"C","pattern":"thin-endpoint"},
+    {"no":"8a","sec":8,"type":"D"},{"no":"8b","sec":8,"type":"C"},{"no":"8c","sec":8,"type":"A"},{"no":"8d","sec":8,"type":"A"},
+    {"no":"9a","sec":9,"type":"D"},{"no":"9b","sec":9,"type":"C"},{"no":"9c","sec":9,"type":"A"},{"no":"9d","sec":9,"type":"B","pattern":"point-light","formulaType":"inverse-square"},
+    {"no":"10a","sec":10,"type":"B","formulaType":"log-sum"},{"no":"10b","sec":10,"type":"C","pattern":"chain-diff"},{"no":"10c","sec":10,"type":"B"},{"no":"10d","sec":10,"type":"A"}
+  ]
+}

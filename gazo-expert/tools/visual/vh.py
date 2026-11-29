@@ -316,7 +316,7 @@ def run_code(code, timeout=60):
 
 def finalize(cat, entries, run=True, only=None):
     root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-    terms = json.load(open(os.path.join(root, 'content/terms', f'{cat}.json')))
+    terms = json.load(open(os.path.join(root, 'content/cgarts-ip-expert/terms', f'{cat}.json')))
     ids = [t['id'] for t in terms]
     got = [e['id'] for e in entries]
     bad = [i for i in got if i not in ids]
@@ -343,7 +343,7 @@ def finalize(cat, entries, run=True, only=None):
                 print('  ok', e['id'], out.strip()[:300].replace('\n', ' | '))
     order = {i: k for k, i in enumerate(ids)}
     entries = sorted(entries, key=lambda e: order.get(e['id'], 9999))
-    out = os.path.join(root, 'content/visual', f'{cat}.json')
+    out = os.path.join(root, 'content/cgarts-ip-expert/visual', f'{cat}.json')
     with open(out, 'w', encoding='utf-8') as fp:
         json.dump(entries, fp, ensure_ascii=False, indent=1)
     print('wrote', out)

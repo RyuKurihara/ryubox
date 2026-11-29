@@ -1,0 +1,37 @@
+{
+  "id": "cgarts-ip-expert",
+  "name": "画像処理エンジニア検定 エキスパート",
+  "short": "画像処理エキスパート",
+  "org": "CG-ARTS",
+  "examDate": "",
+  "durationMin": 80,
+  "passScore": null,
+  "targetScore": 80,
+  "format": "マークシート選択式",
+  "_note": "examDate と passScore は公式要項で未確認のため空欄（設定画面で試験日を入れられる）。sections は2026年後期の本番の構成（大問10・41問・第4問は各2点、ほかは各2.5点）を受験者の記録から転記。大問ごとの分野は過去の出題からの推定を含む（estimated:true）。",
+  "classes": {"A": "知識", "B": "代入・計算", "C": "図の手順処理", "D": "見た目の判断"},
+  "sections": [
+    {"no": 1, "n": 4, "points": 2.5, "cats": ["ip"], "title": "知的財産権（共通問題）"},
+    {"no": 2, "n": 4, "points": 2.5, "cats": ["cam", "sys"], "title": "撮影"},
+    {"no": 3, "n": 4, "points": 2.5, "cats": ["color"], "title": "色・視覚"},
+    {"no": 4, "n": 5, "points": 2.0, "cats": ["filter", "tone"], "title": "フィルタ"},
+    {"no": 5, "n": 4, "points": 2.5, "cats": ["freq", "restore"], "title": "周波数"},
+    {"no": 6, "n": 4, "points": 2.5, "cats": ["geo"], "title": "幾何学的変換"},
+    {"no": 7, "n": 4, "points": 2.5, "cats": ["binary"], "title": "2値画像処理"},
+    {"no": 8, "n": 4, "points": 2.5, "cats": ["region", "detect", "recog", "motion"], "title": "領域・認識・動画", "estimated": true},
+    {"no": 9, "n": 4, "points": 2.5, "cats": ["d3", "restore"], "title": "3次元・光学", "estimated": true},
+    {"no": 10, "n": 4, "points": 2.5, "cats": ["code", "binary"], "title": "符号化・形状", "estimated": true}
+  ],
+  "booklet": {
+    "_note": "CG-ARTSの検定は複数の検定が1冊の問題冊子にまとまっている。冊子ナビ訓練用の目次（ページ番号は毎回ランダム）。",
+    "self": "画像処理エンジニア検定 エキスパート",
+    "others": ["CGクリエイター検定 エキスパート", "CGクリエイター検定 ベーシック", "CGエンジニア検定 エキスパート", "CGエンジニア検定 ベーシック", "Webデザイナー検定 エキスパート", "画像処理エンジニア検定 ベーシック", "マルチメディア検定 エキスパート"]
+  },
+  "categories": [
+    ["ip", "知的財産権", "⚖️", 10], ["cam", "ディジタル画像の撮影", "📷", 8], ["color", "画像の性質と色空間・視覚", "🎨", 8],
+    ["tone", "画素ごとの濃淡変換", "🌗", 4], ["filter", "空間フィルタリング", "🧮", 8], ["freq", "周波数領域の処理", "〰️", 8],
+    ["restore", "画像の復元と生成", "🩹", 4], ["geo", "幾何学的変換", "📐", 10], ["binary", "2値画像処理", "⬛", 10],
+    ["region", "領域処理", "🧩", 3], ["detect", "検出とマッチング", "🔍", 4], ["recog", "パターン認識・深層学習", "🧠", 4],
+    ["d3", "3次元復元・光学的解析", "🧊", 7], ["motion", "動画像処理", "🎞️", 2], ["code", "画像符号化・圧縮", "🗜️", 8], ["sys", "画像処理システム", "🖥️", 2]
+  ]
+}

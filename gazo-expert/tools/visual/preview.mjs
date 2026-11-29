@@ -5,7 +5,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
 const [cat, outdir, per = '8'] = process.argv.slice(2);
-const items = JSON.parse(fs.readFileSync(path.join(root, 'content/visual', cat + '.json'), 'utf8'));
+const items = JSON.parse(fs.readFileSync(path.join(root, 'content/cgarts-ip-expert/visual', cat + '.json'), 'utf8'));
 const css = fs.readFileSync(path.join(root, 'www/css/style.css'), 'utf8');
 const app = fs.readFileSync(path.join(root, 'www/js/app.js'), 'utf8');
 // app.js から figHTML 関数を抜き出す
